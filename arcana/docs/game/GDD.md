@@ -1,5 +1,5 @@
 # Arcana — Valley of the Wind
-Version: 0.0.05 environment vertical slice.
+Version: 0.0.06 environment vertical slice.
 
 **Pitch:** A third-person orthographic fantasy exploration world, with an expressive wizard, a living meadow and wildlife. The initial loop is explore → notice environmental response → continue exploring.
 
@@ -12,3 +12,5 @@ Version: 0.0.05 environment vertical slice.
 **Art:** warm light, cool shaded vegetation, golden grass tips, layered grey cloak and silver trim wizard silhouette. Painted foliage texture cards, a winding textured trail and baked canopy shading establish a stylized visual direction. Artwork is procedurally generated, not final authored assets or mocap.
 
 **Quality gates:** smoke boot, movement and pause; angle wrap and frame-rate tests; finite mesh geometry; visible draw calls and triangles at spawn; real low-end mobile FPS, heap and memory tests required before production.
+
+Silverwind: footwork.js, spell.js, wind-field.js, magic.js and cinematic-art.js add foot contacts, aimed magic and layered vegetation.

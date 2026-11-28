@@ -1,9 +1,9 @@
 export const settings = {
   "world": 80,
-  "speed": 3.5,
-  "acceleration": 7.5,
-  "deceleration": 10,
-  "turnRate": 8,
+  "speed": 3.15,
+  "acceleration": 8.2,
+  "deceleration": 12,
+  "turnRate": 7.5,
   "turnResponse": 10,
   "bodyRadius": 0.26,
   "cycleDistance": 1.45,
@@ -43,13 +43,13 @@ export function stepMotion(s: Motion, inputX: number, inputY: number, dt: number
   if(amount>.035){const delta=angleDelta(Math.atan2(tx,tz),s.yaw);s.turn=damp(s.turn,clamp(delta*settings.turnResponse,-settings.turnRate,settings.turnRate),16,dt);s.yaw+=s.turn*dt}
   else{s.turn=damp(s.turn,0,15,dt);s.yaw+=s.turn*dt}
   const rate=amount>.035?settings.acceleration:settings.deceleration;
-  const alignment=amount>.035?Math.max(.26,1-Math.abs(angleDelta(Math.atan2(tx,tz),s.yaw))*.24):1;
+  const alignment=amount>.035?(.12+.88*Math.pow(Math.max(0,Math.cos(angleDelta(Math.atan2(tx,tz),s.yaw))),.65)):1;
   s.vx=damp(s.vx,tx*alignment,rate,dt);s.vz=damp(s.vz,tz*alignment,rate,dt);
   const oldX=s.x,oldZ=s.z;s.x+=s.vx*dt;s.z+=s.vz*dt;collide(s,solids,settings.bodyRadius,settings.world*.5-1);
   const dist=Math.hypot(s.x-oldX,s.z-oldZ);s.speed=dt>0?dist/dt:0;s.travel+=dist;
   const stride=clamp(s.speed/settings.speed,0,1),turnStep=clamp(Math.abs(s.turn)/6,0,.75);
   s.blend=damp(s.blend,Math.max(stride,turnStep),9,dt);
-  s.phase=(s.phase+dist/settings.cycleDistance+Math.abs(s.turn)*dt*.075)%1;
+  s.phase=(s.phase+dist/settings.cycleDistance+Math.abs(s.turn)*dt*.11)%1;
   return s;
 }
 

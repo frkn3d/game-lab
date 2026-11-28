@@ -4,7 +4,8 @@ import {
   IcosahedronGeometry, OctahedronGeometry, Vector2, Vector3, Euler, Quaternion,
   Matrix4, Color, DoubleSide, DynamicDrawUsage, MeshBasicMaterial
 } from '../../../vendor/three/three.module.min.js';
-import {gaitPose,solveLeg,heightAt,damp,clamp,createMotion,collide,angleDelta,seeded} from '../logic/movement.js';
+import {heightAt,damp,clamp,createMotion,collide,angleDelta,seeded} from '../logic/movement.js';
+import {createFeet,updateFeet,footHeight} from '../logic/footwork.js';
 
 const material=new MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:.04});
 const clothMat=new MeshStandardMaterial({vertexColors:true,roughness:.99,side:DoubleSide});
@@ -154,34 +155,62 @@ export function createWizard(scene){
     box(.005,.235,.237,.066,.049,.022,C.gold)
   ]);
   const legs=[makeLeg(hips,-1),makeLeg(hips,1)],left=makeArm(torso,-1),right=makeArm(torso,1),wand=staff(right.hand),cloth=cape(torso);
-  let lean=0;
-  function update(s,t,dt,wind){
-    root.position.set(s.x,heightAt(s.x,s.z),s.z);root.rotation.y=s.yaw;
-    const w=s.blend,p=s.phase*Math.PI*2,bob=(.5-.5*Math.cos(p*2))*.027*w,hipY=.735+bob+.009*Math.sin(t*2.3)*(1-w);
-    hips.position.y=hipY;
-    lean=damp(lean,-s.turn*.026,7,dt);
-    torso.rotation.set(.035+.09*w+.013*Math.sin(t*2.2)*(1-w),Math.sin(p)*.072*w+clamp(s.turn*.019,-.13,.13),lean+.033*Math.sin(p)*w);
-    head.rotation.y=clamp(s.turn*.045,-.33,.33);head.rotation.x=-torso.rotation.x*.6+.014*Math.sin(t*1.4);
-    const sn=Math.sin(s.yaw),cs=Math.cos(s.yaw);
-    for(const l of legs){
-      gaitPose(s.phase,w,l.side,l.gait);
-      const localX=l.side*.145,localZ=l.gait.z;
-      const wx=s.x+cs*localX+sn*localZ,wz=s.z-sn*localX+cs*localZ;
-      const footY=.071+l.gait.lift+heightAt(wx,wz)-root.position.y;
-      solveLeg(hipY,footY,localZ,l.ik);
-      l.hip.rotation.x=l.ik.hip;l.knee.rotation.x=l.ik.knee;l.ankle.rotation.x=-l.ik.hip-l.ik.knee+l.gait.pitch;
-    }
-    left.shoulder.rotation.set(Math.sin(p)*.40*w-.09,0,-.14-.035*w);
-    left.elbow.rotation.x=-.22-.17*(.5+.5*Math.sin(p))*w;
-    right.shoulder.rotation.set(-.42+.12*Math.sin(p+1.2)*w,0,.17);
-    right.elbow.rotation.x=-.94-.07*Math.cos(p)*w;
-    wand.root.rotation.x=-(right.shoulder.rotation.x+right.elbow.rotation.x+torso.rotation.x)+.11+.075*Math.sin(p)*w;
-    wand.root.rotation.z=-right.shoulder.rotation.z+.05+lean*.5;
-    wand.crystal.rotation.y=t*.8;
-    cloth.update(t,dt,s,wind);
+  let lean=0,bodyTurn=0,breath=0,weightShift=0;
+  const feet=createFeet(),down=new Vector3(0,-1,0),target=new Vector3(),axis=new Vector3(),
+    knee=new Vector3(),shin=new Vector3(),bend=new Vector3(),worldTip=new Vector3(),
+    endRot=new Quaternion(),inverse=new Quaternion(),hipWorld=new Quaternion();
+  function legIK(l,f,s,hipY){
+    const sn=Math.sin(s.yaw),cs=Math.cos(s.yaw),dx=f.x-s.x,dz=f.z-s.z;
+    target.set(cs*dx-sn*dz-l.side*.145,footHeight(f)-root.position.y-hipY,sn*dx+cs*dz);
+    const d=clamp(target.length(),.10,.755),upper=.39,lower=.37;
+    axis.copy(target).normalize();if(axis.lengthSq()<.1)axis.copy(down);
+    // Choose the forward knee plane, then solve the 3D two-link triangle.
+    bend.set(0,0,1).addScaledVector(axis,-axis.z).normalize();
+    if(bend.lengthSq()<.1)bend.set(1,0,0).addScaledVector(axis,-axis.x).normalize();
+    const along=(upper*upper-lower*lower+d*d)/(2*d);
+    const side=Math.sqrt(Math.max(0,upper*upper-along*along));
+    knee.copy(axis).multiplyScalar(along).addScaledVector(bend,side);
+    shin.copy(axis).multiplyScalar(d).sub(knee);
+    l.hip.quaternion.setFromUnitVectors(down,knee.normalize());
+    inverse.copy(l.hip.quaternion).invert();
+    l.knee.quaternion.setFromUnitVectors(down,shin.normalize().applyQuaternion(inverse));
+    hipWorld.copy(l.hip.quaternion).multiply(l.knee.quaternion);
+    endRot.setFromAxisAngle(v.set(1,0,0),f.pitch);
+    l.ankle.quaternion.copy(hipWorld).invert().multiply(endRot);
   }
-  return {root,update};
+  function update(s,t,dt,wind,cast){
+    root.position.set(s.x,heightAt(s.x,s.z),s.z);root.rotation.y=s.yaw;
+    const w=s.blend,p=s.phase*Math.PI*2,charge=cast?.charge||0,thrust=cast?.thrust||0,cw=cast?.weight||0;
+    updateFeet(feet,s,dt,cw);
+    const lift=feet.feet[0].lift+feet.feet[1].lift;
+    breath=damp(breath,Math.sin(t*1.65)*.012,3,dt);
+    weightShift=damp(weightShift,(feet.feet[0].lift-feet.feet[1].lift)*.14,9,dt);
+    const hipY=.685-.019*w-.022*charge-.042*thrust+lift*.065+breath*(1-w);
+    hips.position.y=hipY;
+    lean=damp(lean,-s.turn*.035+weightShift,7,dt);
+    bodyTurn=damp(bodyTurn,clamp(s.turn*.055,-.34,.34),8,dt);
+    const stride=Math.sin(p)*w,gesture=(1-w)*(1-cw)*Math.pow(.5+.5*Math.sin(t*.37),6);
+    torso.rotation.set(.035+.115*w-.08*charge+.16*thrust+breath,bodyTurn+stride*.11-.32*charge+.16*thrust,lean+stride*.035+.07*charge);
+    head.rotation.y=clamp(bodyTurn*1.25,-.38,.38)-torso.rotation.y*.48;
+    head.rotation.x=-torso.rotation.x*.45+.022*Math.sin(t*1.2)-.065*thrust;
+    for(let i=0;i<legs.length;i++)legIK(legs[i],feet.feet[i],s,hipY);
+    // Staff arm and free hand deliberately have different motion arcs.
+    left.shoulder.rotation.set(stride*.48-.08-.47*charge-.36*thrust-.14*gesture,-.16*thrust,-.17-.14*charge-.32*thrust);
+    left.elbow.rotation.x=-.25-.16*Math.max(0,stride)-.85*charge-.45*thrust-.28*gesture;
+    right.shoulder.rotation.set(-.32-.14*stride+.56*charge-1.00*thrust,.13*charge-.18*thrust,.18+.38*charge+.13*thrust);
+    right.elbow.rotation.x=-.75-.10*Math.cos(p)*w-.68*charge+.48*thrust;
+    right.hand.rotation.x=-.12*charge+.26*thrust;
+    wand.root.rotation.x=-(right.shoulder.rotation.x+right.elbow.rotation.x+right.hand.rotation.x+torso.rotation.x)+.12+.12*stride-.54*charge+1.10*thrust;
+    wand.root.rotation.z=-right.shoulder.rotation.z+.06+lean*.7+.38*charge-.14*thrust;
+    wand.crystal.rotation.y=t*.8+charge*.5;
+    wand.crystal.material.emissiveIntensity=1.15+2.7*charge+2.4*thrust;
+    cloth.update(t,dt,s,wind+.4*thrust);
+    root.updateMatrixWorld(true);
+  }
+  function muzzle(){return wand.crystal.getWorldPosition(worldTip)}
+  return {root,update,muzzle,feet};
 }
+
 function rabbitPrototype(){
   const root=new Group();
   part(root,[
@@ -216,11 +245,12 @@ export function createAnimals(scene,solids){
     collide(s,solids,.18,39);scene.add(root);
     rabbits.push({root,s,head:root.getObjectByName('head'),earL:root.getObjectByName('left-ear'),earR:root.getObjectByName('right-ear'),offset:rand()*6.28,heading:rand()*6.28,hop:0,alarm:0});
   }
-  function update(t,dt,player){
+  function update(t,dt,player,magic){
     for(const b of rabbits){
-      const s=b.s,dx=s.x-player.x,dz=s.z-player.z,d=Math.hypot(dx,dz),flee=d<4.7;
+      const s=b.s,dx=s.x-player.x,dz=s.z-player.z,d=Math.hypot(dx,dz);let threatX=player.x,threatZ=player.z,flee=d<4.7;
+      if(magic)for(const m of magic){if(m.active&&Math.hypot(m.x-s.x,m.z-s.z)<3.0){flee=true;threatX=m.x;threatZ=m.z;break}}
       b.alarm=damp(b.alarm,flee?1:0,4,dt);
-      if(flee)b.heading=Math.atan2(dx,dz);
+      if(flee)b.heading=Math.atan2(s.x-threatX,s.z-threatZ);
       else b.heading+=Math.sin(t*.57+b.offset)*dt*.34;
       const speed=flee?4.5:.23+.27*(.5+.5*Math.sin(t*.48+b.offset));
       s.yaw+=clamp(angleDelta(b.heading,s.yaw)*5,-6,6)*dt;

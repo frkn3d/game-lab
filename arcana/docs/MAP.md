@@ -1,4 +1,4 @@
-# Arcana v0.0.05 — playtest architecture
+# Arcana v0.0.06 — playtest architecture
 
 Three.js WebGL 2 is used instead of Phaser for a genuine 3D, orthographic action-RPG meadow. The public game-lab repository is the browser playtest, not the private production monorepo.
 
@@ -52,3 +52,5 @@ flowchart TD
 ```
 
 The seeded world has no persistence, ads, analytics or personal-data collection. Production work still needed: full strict TypeScript conversion, Flutter shell and asset server, 13 locales, release-please and branch protection, actual mobile profiling and artist-authored optimized assets. The Pages test is served directly as relative ES modules; Vite configuration is prepared but not used for this deployment.
+
+Silverwind: footwork.js, spell.js, wind-field.js, magic.js and cinematic-art.js add foot contacts, aimed magic and layered vegetation.
