@@ -8,7 +8,7 @@ import {gaitPose,solveLeg,heightAt,damp,clamp,createMotion,collide,angleDelta,se
 
 const material=new MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:.04});
 const clothMat=new MeshStandardMaterial({vertexColors:true,roughness:.99,side:DoubleSide});
-const C={robe:'#465c75',robeDark:'#283b50',robeLight:'#758ba0',gold:'#c2a365',goldDark:'#8b693f',leather:'#544234',boot:'#393b3d',skin:'#cbb094',beard:'#d4d0bb',hair:'#aaa89b',staff:'#694c36'};
+const C={robe:'#3d6779',robeDark:'#244254',robeLight:'#71949e',gold:'#d2b26f',goldDark:'#937245',leather:'#544234',boot:'#393b3d',skin:'#cbb094',beard:'#d4d0bb',hair:'#aaa89b',staff:'#694c36'};
 const matrix=new Matrix4(),q=new Quaternion(),v=new Vector3(),scale=new Vector3(),euler=new Euler(),col=new Color();
 function sphere(x,y,z,sx,sy,sz,c,detail=12){return {g:new SphereGeometry(1,detail,8),x,y,z,sx,sy,sz,c}}
 function cyl(x,y,z,top,bottom,height,c,segments=12,rx=0,ry=0,rz=0){return {g:new CylinderGeometry(top,bottom,height,segments),x,y,z,c,rx,ry,rz}}
@@ -29,7 +29,9 @@ function part(parent,pieces,mat=material){
     col.set(p.c);
     for(let i=0;i<ps.count;i++){
       positions.push(ps.getX(i),ps.getY(i),ps.getZ(i));normals.push(ns.getX(i),ns.getY(i),ns.getZ(i));
-      colors.push(col.r,col.g,col.b);
+      // Baked form shading emphasizes folds and edges without extra polygons.
+      const n=.82+.15*Math.max(0,ns.getY(i))+.07*Math.max(0,-ns.getX(i));
+      colors.push(col.r*n,col.g*n,col.b*n);
     }
     if(non!==g)non.dispose();g.dispose();
   }
@@ -46,6 +48,9 @@ function cape(parent){
     const u=c/cols,f=r/rows;
     col.copy(blue).lerp(mid,.17+.33*Math.sin(u*Math.PI));
     if(c===0||c===cols||r===rows)col.copy(trim);
+    else if(r>=rows-2||((c===2||c===cols-2)&&r>=2))col.lerp(trim,.58);
+    else if(r>2&&r<rows-2&&Math.abs(c-cols*.5)+Math.abs(r-rows*.55)<1.8)col.lerp(trim,.64);
+    else col.multiplyScalar(.83+.15*(.5+.5*Math.cos(u*19)));
     colors.push(col.r,col.g,col.b);
     if(r<rows&&c<cols){const a=r*(cols+1)+c,b=a+cols+1;indices.push(a,b,a+1,a+1,b,b+1)}
   }

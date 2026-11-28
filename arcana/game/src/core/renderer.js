@@ -8,15 +8,15 @@ export function createRenderer(canvas){
   const renderer=new WebGLRenderer({canvas,alpha:false,antialias:!matchMedia('(pointer:coarse)').matches,powerPreference:'high-performance'});
   renderer.outputColorSpace=SRGBColorSpace;
   renderer.toneMapping=ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1.22;
+  renderer.toneMappingExposure=1.04;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
   const scene=new Scene();
-  scene.background=new Color('#a9b9a2');scene.fog=new Fog('#a9b9a2',26,64);
+  scene.background=new Color('#a2b9a7');scene.fog=new Fog('#a2b9a7',25,56);
   const camera=new OrthographicCamera(-10,10,6.3,-6.3,.1,100);
-  const hemi=new HemisphereLight('#e7edfa','#827653',2.25);scene.add(hemi);
-  const sun=new DirectionalLight('#fff0cb',2.65);sun.castShadow=true;
+  const hemi=new HemisphereLight('#dcece5','#6b7053',1.65);scene.add(hemi);
+  const sun=new DirectionalLight('#ffe5b2',2.1);sun.castShadow=true;
   sun.shadow.mapSize.set(1024,1024);
-  Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:.5,far:48});
+  Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:.5,far:48});
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.normalBias=.045;sun.shadow.bias=-.00025;sun.shadow.intensity=.83;
   scene.add(sun,sun.target);
@@ -32,7 +32,7 @@ export function createRenderer(canvas){
   }
   const observer=new ResizeObserver(resize);observer.observe(canvas);
   function setQuality(value){
-    quality=value;const size=[512,1024,1536][value];
+    quality=value;const size=[512,768,1024][value];
     if(sun.shadow.mapSize.x!==size){sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(size,size)}
     resize();
   }
@@ -42,7 +42,7 @@ export function createRenderer(canvas){
     camera.position.set(x+settings.camX*19,y+16.5,z+settings.camZ*19);
     camera.lookAt(x,y+.4,z);
     camera.updateMatrixWorld();
-    if(frame%([3,2,1][quality])===0){
+    if(frame%([4,3,2][quality])===0){
       const sx=Math.round(px*2)/2,sz=Math.round(pz*2)/2;
       sun.position.set(sx-11,py+18,sz+8);sun.target.position.set(sx,py,sz);
       sun.target.updateMatrixWorld();renderer.shadowMap.needsUpdate=true;
