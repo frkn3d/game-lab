@@ -1,7 +1,7 @@
 {
   "name": "arcana",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.0.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,5 +15,6 @@
     "typescript": "^6.0.0",
     "vite": "^7.2.0",
     "@types/node": "^22.0.0"
-  }
+  },
+  "displayVersion": "0.0.03"
 }

@@ -1,5 +1,5 @@
 # Arcana — Valley of the Wind
-Version: 0.3.0 environment vertical slice.
+Version: 0.0.03 environment vertical slice.
 
 **Pitch:** A third-person orthographic fantasy exploration world, with an expressive wizard, a living meadow and wildlife. The initial loop is explore → notice environmental response → continue exploring.
 
