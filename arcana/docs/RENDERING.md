@@ -21,3 +21,6 @@ Balanced estimate: 84 draw submissions. 48,897 grass clumps in the seeded world.
 
 ## Visual validation
 Playwright smoke screenshot is retained as CI artifact. CPU integrity harness verified 360 update frames and finite geometry. Browser and real-device results must be recorded independently.
+
+## 0.0.05 — Grey Wanderer
+Grass card heights 0.94–1.12 m before per-instance scaling (previous 0.62–0.72 m). Larger coverage may increase pixel cost, so density presets are reduced. Still 12 triangles per tuft. Long grey shoulder-wrap cloak writes directly to the dynamic position buffer. CPU spawn estimates: Eco: 212904 triangles, 72 submissions; Balanced: 280468 triangles, 85 submissions; High: 313552 triangles, 85 submissions. 360 simulation frames checked. Device GPU and visual validation pending.

@@ -62,15 +62,29 @@ function grasses(p,seed,variant){
     [[56,83,43],[128,160,75],[212,211,139]]
   ];
   const blades=[];
-  for(let i=0;i<21;i++){
-    const a=r()*2-1,b=.5+a*.17,h=.25+r()*.65,w=.012+r()*.021;
+  for(let i=0;i<27;i++){
+    const a=r()*2-1,b=.5+a*.18,h=.32+r()*.62,w=.014+r()*.019;
     const tip=clamp(b+a*(.18+r()*.22)+(r()-.5)*.15,.04,.96);
     blades.push({b,h,w,tip,a,pal:pal[Math.floor(r()*pal.length)]});
   }
   blades.sort((a,b)=>b.h-a.h);
   for(const v of blades){
-    const start=[v.b,.025+r()*.06],end=[v.tip,v.h],mid=[v.b+(v.tip-v.b)*.14,v.h*.66];
-    p.stroke(start,mid,end,v.w*(variant===1?1.14:1),v.pal,.72);
+    const start=[v.b,.012+r()*.034],end=[v.tip,v.h],mid=[v.b+(v.tip-v.b)*.09,v.h*.62];
+    p.stroke(start,mid,end,v.w*(variant===1?1.12:1),v.pal,.68);
+  }
+}
+function seedGrass(p,seed){
+  grasses(p,seed,1);
+  const r=seeded(seed+441),stem=[[42,78,44],[111,149,65],[192,202,118]];
+  for(let i=0;i<7;i++){
+    const b=.38+r()*.24,h=.68+r()*.27,tx=clamp(b+(r()-.5)*.34,.10,.90);
+    p.stroke([b,.03],[b+(tx-b)*.22,h*.70],[tx,h],.0055,stem,.45);
+    const a=Math.atan2(1,tx-b);
+    for(let k=0;k<7;k++){
+      const f=k/7,y=h-.095*f,x=tx-(tx-b)*.12*f,w=.013*(1-f*.36);
+      p.oval(x-w*.8,y,w,.023,a-.45,[224,217,150],[147,153,81]);
+      p.oval(x+w*.8,y-.009,w,.023,a+.45,[210,207,128],[133,139,72]);
+    }
   }
 }
 function fern(p,seed){
@@ -128,7 +142,7 @@ export function createArtAtlas(){
   grasses(raster(data,0),437,0);grasses(raster(data,1),1703,1);
   fern(raster(data,2),804);foliage(raster(data,3),1832,false);
   flowers(raster(data,4),919,true);flowers(raster(data,5),116,false);
-  foliage(raster(data,6),2115,true);grasses(raster(data,7),8172,1);
+  foliage(raster(data,6),2115,true);seedGrass(raster(data,7),8172);
   const t=new DataTexture(data,W,H,RGBAFormat,UnsignedByteType);
   t.colorSpace=SRGBColorSpace;t.magFilter=LinearFilter;t.minFilter=LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;
 }
@@ -160,7 +174,7 @@ export function cardGeometry(tiles,width=.7,height=.72,angles=[-.5,.5],segments=
   for(let card=0;card<angles.length;card++){
     const angle=angles[card],cs=Math.cos(angle),sn=Math.sin(angle),start=p.length/3,tile=tiles[card%tiles.length];
     for(let i=0;i<=segments;i++){
-      const f=i/segments,bend=.075*f*f;
+      const f=i/segments,bend=.14*f*f;
       for(let side=-1;side<=1;side+=2){
         const x=side*width*.5,z=bend;
         p.push(x*cs+z*sn,height*f,-x*sn+z*cs);

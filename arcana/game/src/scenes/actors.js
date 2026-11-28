@@ -8,7 +8,7 @@ import {gaitPose,solveLeg,heightAt,damp,clamp,createMotion,collide,angleDelta,se
 
 const material=new MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:.04});
 const clothMat=new MeshStandardMaterial({vertexColors:true,roughness:.99,side:DoubleSide});
-const C={robe:'#3d6779',robeDark:'#244254',robeLight:'#71949e',gold:'#d2b26f',goldDark:'#937245',leather:'#544234',boot:'#393b3d',skin:'#cbb094',beard:'#d4d0bb',hair:'#aaa89b',staff:'#694c36'};
+const C={robe:'#666b70',robeDark:'#353a40',robeLight:'#a0a5a7',gold:'#c2c2b8',goldDark:'#777b79',leather:'#45474a',boot:'#343639',skin:'#cbb094',beard:'#d4d0bb',hair:'#aaa89b',staff:'#694c36'};
 const matrix=new Matrix4(),q=new Quaternion(),v=new Vector3(),scale=new Vector3(),euler=new Euler(),col=new Color();
 function sphere(x,y,z,sx,sy,sz,c,detail=12){return {g:new SphereGeometry(1,detail,8),x,y,z,sx,sy,sz,c}}
 function cyl(x,y,z,top,bottom,height,c,segments=12,rx=0,ry=0,rz=0){return {g:new CylinderGeometry(top,bottom,height,segments),x,y,z,c,rx,ry,rz}}
@@ -42,34 +42,39 @@ function part(parent,pieces,mat=material){
   const mesh=new Mesh(merged,mat);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
 }
 function cape(parent){
-  const rows=12,cols=10,positions=new Float32Array((rows+1)*(cols+1)*3),colors=[],indices=[];
-  const blue=new Color('#33485e'),trim=new Color('#b89c64'),mid=new Color('#526b85');
+  // Full shoulder-wrap cloak with an ankle-length hem.
+  const rows=16,cols=16,colors=[],indices=[];
+  const dark=new Color('#42464a'),trim=new Color('#b8bab8'),light=new Color('#93999b');
   for(let r=0;r<=rows;r++)for(let c=0;c<=cols;c++){
-    const u=c/cols,f=r/rows;
-    col.copy(blue).lerp(mid,.17+.33*Math.sin(u*Math.PI));
-    if(c===0||c===cols||r===rows)col.copy(trim);
-    else if(r>=rows-2||((c===2||c===cols-2)&&r>=2))col.lerp(trim,.58);
-    else if(r>2&&r<rows-2&&Math.abs(c-cols*.5)+Math.abs(r-rows*.55)<1.8)col.lerp(trim,.64);
-    else col.multiplyScalar(.83+.15*(.5+.5*Math.cos(u*19)));
+    const u=c/cols*2-1,f=r/rows,fold=.5+.5*Math.cos(u*12.5+f*1.4);
+    col.copy(dark).lerp(light,.27+.39*fold+.13*(1-f));
+    if(c===0||c===cols||r===rows)col.copy(trim).multiplyScalar(.83);
+    else if(r===rows-2||((c===1||c===cols-1)&&r>=2))col.lerp(trim,.62);
+    else if(r>=rows-5&&r<=rows-3&&(c%4===0||c%4===1))col.lerp(trim,.42);
     colors.push(col.r,col.g,col.b);
     if(r<rows&&c<cols){const a=r*(cols+1)+c,b=a+cols+1;indices.push(a,b,a+1,a+1,b,b+1)}
   }
   const geo=new BufferGeometry();
-  geo.setAttribute('position',new Float32BufferAttribute(positions,3).setUsage(DynamicDrawUsage));
+  const attribute=new Float32BufferAttribute((rows+1)*(cols+1)*3,3).setUsage(DynamicDrawUsage);
+  geo.setAttribute('position',attribute);
+  const positions=attribute.array;
   geo.setAttribute('color',new Float32BufferAttribute(colors,3));geo.setIndex(indices);
-  const mesh=new Mesh(geo,clothMat);mesh.frustumCulled=false;mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);
-  let drag=0,sway=0;
+  const mesh=new Mesh(geo,clothMat);mesh.name='grey-cloak';mesh.frustumCulled=false;mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);
+  let drag=0,sway=0,twist=0;
   function update(t,dt,s,wind){
-    drag=damp(drag,s.blend*.31,.0+6,dt);
-    sway=damp(sway,clamp(-s.turn*.028,-.24,.24),5,dt);
+    const w=s.blend,turn=clamp(s.turn/8,-1,1);
+    drag=damp(drag,w*.36,4.5,dt);sway=damp(sway,-turn*.23,3.8,dt);twist=damp(twist,-turn*.25,5,dt);
+    const lateral=Math.sin(s.yaw-.8)*wind*.055;
     let i=0;
     for(let r=0;r<=rows;r++)for(let c=0;c<=cols;c++){
-      const u=c/cols*2-1,f=r/rows,fold=Math.sin(u*8.4+f*.7),edge=.21+.23*Math.pow(f,.78);
-      positions[i++]=u*edge+sway*f*f+Math.sin(t*2.4-f*3.2+u*2)*wind*.035*f*f;
-      positions[i++]=.51-f*1.0+Math.abs(u)*.04*f+.05*Math.sin(t*2.2+u*3-f*4)*f*f*wind;
-      positions[i++]=-.15-f*.17-.045*fold*f-drag*f*f+.045*Math.sin(t*3-f*5+u*4)*wind*f*f;
+      const u=c/cols*2-1,f=r/rows,ff=f*f,theta=u*(1.62-.40*f)+twist*ff;
+      const fold=Math.sin(u*12.5+f*1.4),radius=.255+.025*Math.sin(Math.PI*f)+.31*Math.pow(f,.82)+.024*fold*f;
+      const wave=Math.sin(t*2.3-f*5.0+u*2.8)*.034*wind+Math.sin(t*4.7-f*6.4-u*4.2)*.013*wind;
+      positions[i++]=Math.sin(theta)*radius+sway*ff+(lateral+wave)*ff;
+      positions[i++]=.535-1.18*f+.04*Math.abs(u)*f+drag*.16*ff+wave*ff*.43;
+      positions[i++]=-.055-Math.cos(theta)*(.20+.25*f)-.045*fold*f-drag*ff+wave*ff;
     }
-    geo.attributes.position.needsUpdate=true;geo.computeVertexNormals();
+    attribute.needsUpdate=true;geo.computeVertexNormals();
   }
   return {update};
 }
@@ -103,7 +108,7 @@ function staff(parent){
     ring(0,.81,0,.145,.015,C.goldDark,0,Math.PI/2,0),
     sphere(0,.965,0,.036,.038,.036,C.gold)
   ]);
-  const crystal=new Mesh(new OctahedronGeometry(.119),new MeshStandardMaterial({color:'#a5d9ce',emissive:'#69bcae',emissiveIntensity:1.3,roughness:.3,metalness:.12}));
+  const crystal=new Mesh(new OctahedronGeometry(.119),new MeshStandardMaterial({color:'#c9e5e6',emissive:'#8db9c7',emissiveIntensity:1.15,roughness:.3,metalness:.12}));
   crystal.scale.y=1.39;crystal.position.y=.81;g.add(crystal);
   return {root:g,crystal};
 }
@@ -115,8 +120,10 @@ export function createWizard(scene){
     cyl(0,.04,0,.179,.20,.085,C.leather,24),
     box(0,.043,.147,.12,.076,.033,C.gold),box(0,.043,.169,.065,.04,.02,C.goldDark),
     box(0,.25,.145,.021,.34,.023,C.goldDark,0,0,-.12),
-    sphere(0,.48,.134,.043,.043,.022,C.gold),
+    sphere(0,.48,.156,.043,.043,.022,C.gold),
     ring(0,.55,0,.105,.022,C.robeLight,Math.PI/2),
+    lathe(0,0,0,[[.29,.43],[.255,.49],[.16,.56],[.115,.585]],C.robeLight,1,1,.76),
+    sphere(-.145,.48,.136,.045,.047,.021,C.gold),sphere(.145,.48,.136,.045,.047,.021,C.gold),
     box(-.115,.025,.17,.081,.13,.075,C.leather,0,0,.15),
     box(.13,-.03,.10,.082,.14,.085,C.leather,0,0,-.14)
   ]);

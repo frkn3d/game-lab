@@ -2,6 +2,13 @@
 
 Playtest labels use a two-digit patch (0.0.03, 0.0.04, ...); package.json uses valid unpadded SemVer (0.0.3, 0.0.4, ...). Increase the patch by one per playtest update. Earlier playtests are listed using this numbering convention.
 
+## 0.0.05 — Grey Wanderer
+- Grey clothing, silver trim, shoulder mantle and ankle-length articulated cloak.
+- Fixed cloth animation to write directly into the geometry position buffer.
+- Taller curved grass cards, seed heads, fuller blades and broader rolling gusts.
+- Keep a clear path with graduated edge heights; lower density presets to compensate for larger card coverage.
+- Updated sunlight and meadow colors; retained the atlas and 12 triangles per tuft.
+
 ## 0.0.04 — Painted Meadow
 - Original 1024×512 foliage atlas: multi-blade grass, fern, leaf sprays, lavender and daisies.
 - Curved two-card tufts use 12 triangles instead of 30; shader-driven wind and interaction retained.

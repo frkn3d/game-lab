@@ -1,4 +1,4 @@
-# Arcana v0.0.04 — playtest architecture
+# Arcana v0.0.05 — playtest architecture
 
 Three.js WebGL 2 is used instead of Phaser for a genuine 3D, orthographic action-RPG meadow. The public game-lab repository is the browser playtest, not the private production monorepo.
 

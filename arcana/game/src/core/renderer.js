@@ -8,13 +8,13 @@ export function createRenderer(canvas){
   const renderer=new WebGLRenderer({canvas,alpha:false,antialias:!matchMedia('(pointer:coarse)').matches,powerPreference:'high-performance'});
   renderer.outputColorSpace=SRGBColorSpace;
   renderer.toneMapping=ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1.04;
+  renderer.toneMappingExposure=1.06;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
   const scene=new Scene();
   scene.background=new Color('#a2b9a7');scene.fog=new Fog('#a2b9a7',25,56);
   const camera=new OrthographicCamera(-10,10,6.3,-6.3,.1,100);
-  const hemi=new HemisphereLight('#dcece5','#6b7053',1.65);scene.add(hemi);
-  const sun=new DirectionalLight('#ffe5b2',2.1);sun.castShadow=true;
+  const hemi=new HemisphereLight('#daeae7','#657352',1.55);scene.add(hemi);
+  const sun=new DirectionalLight('#ffe6ba',2.25);sun.castShadow=true;
   sun.shadow.mapSize.set(1024,1024);
   Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:.5,far:48});
   sun.shadow.camera.updateProjectionMatrix();

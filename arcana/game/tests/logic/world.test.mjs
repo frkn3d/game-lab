@@ -45,3 +45,14 @@ test('painted atlas has eight populated tiles and a twelve-triangle grass tuft',
   }
   atlas.dispose();soil.dispose();g.dispose();
 });
+
+test('the grey cloak extends below the hips and deforms its actual geometry with motion',()=>{
+  const scene=new Scene(),wizard=createWizard(scene),s=createMotion();
+  wizard.update(s,0,1/60,1);
+  const cloak=wizard.root.getObjectByName('grey-cloak');assert.ok(cloak);
+  const a=cloak.geometry.attributes.position.array.slice();
+  assert.ok(Math.min(...Array.from(a).filter((_,i)=>i%3===1))<-.58);
+  s.blend=1;s.turn=5;for(let i=1;i<=60;i++)wizard.update(s,i/60,1/60,1.8);
+  const b=cloak.geometry.attributes.position.array;assert.ok(b.every(Number.isFinite));
+  assert.ok(b.some((x,i)=>Math.abs(x-a[i])>.1));
+});
