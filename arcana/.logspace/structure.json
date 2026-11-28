@@ -1,0 +1,13 @@
+{
+  "sourceRoots": [
+    "game/src/",
+    "game/tests/",
+    "app/lib/",
+    "app/test/",
+    "app/integration_test/"
+  ],
+  "mapMustMention": [
+    "game/src/scenes/*.ts",
+    "app/lib/features/*"
+  ]
+}

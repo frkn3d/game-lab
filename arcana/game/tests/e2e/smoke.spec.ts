@@ -1,0 +1,21 @@
+import {test,expect} from '@playwright/test';
+test.use({viewport:{width:932,height:430},hasTouch:true,isMobile:true,deviceScaleFactor:2});
+test('3D playtest boots, turns, walks, pauses and resumes',async({page})=>{
+  const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+  await page.goto('/arcana/?e2e=1&lang=tr');
+  await expect(page.locator('#loading')).toBeHidden({timeout:60000});
+  const before=await page.evaluate(()=>window.__test.stats());
+  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
+  const moved=await page.evaluate(()=>window.__test.stats());
+  expect(Math.hypot(moved.position.x-before.position.x,moved.position.z-before.position.z)).toBeGreaterThan(.4);
+  expect(Math.abs(moved.yaw-before.yaw)).toBeGreaterThan(.15);
+  await page.evaluate(()=>window.__test.pause());
+  const paused=await page.evaluate(()=>window.__test.stats().position);
+  await page.waitForTimeout(250);
+  expect(await page.evaluate(()=>window.__test.stats().position)).toEqual(paused);
+  await page.evaluate(()=>window.__test.resume());
+  await page.screenshot({path:'test-results/arcana-landscape.png'});
+  expect(errors).toEqual([]);
+});

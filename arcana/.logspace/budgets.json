@@ -1,0 +1,11 @@
+{
+  "targetFps": 60,
+  "drawCalls": 100,
+  "trianglesK": 500,
+  "textureMemoryMB": 256,
+  "initialJsKB": 1500,
+  "initialAssetsMB": 8,
+  "heapGrowthMBAfter5Cycles": 3,
+  "rendererMemoryLeakTolerance": 0,
+  "downloadSizeMB": 40
+}
