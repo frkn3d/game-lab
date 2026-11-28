@@ -11,7 +11,7 @@ const SIZE=settings.world, HALF=SIZE*.5, CELL=8;
 const color=new Color();
 const dummy=new Object3D();
 const tints=['#e2efd6','#e9ecc6','#d3e8cc','#f0e7c5','#c9e5cf','#e4edcc'].map(c=>new Color(c));
-const terrainPalette={dark:new Color('#3c6245'),meadow:new Color('#77984f'),sun:new Color('#a7ae69'),edge:new Color('#8b8755'),soil:new Color('#bca184'),worn:new Color('#d4bb97')};
+const terrainPalette={dark:new Color('#345a41'),meadow:new Color('#6d914b'),sun:new Color('#aeb56e'),edge:new Color('#8b8454'),soil:new Color('#bba185'),worn:new Color('#d9c3a0')};
 function canopyShade(x,z,trees){
   let shadow=0;
   for(const t of trees){
@@ -83,35 +83,36 @@ function terrain(scene,trees){
   const mesh=new Mesh(geo,mat);mesh.receiveShadow=true;scene.add(mesh);
 }
 function grassSystem(scene,solids,trees,random,atlas){
-  const chunks=[],geometries=[cardGeometry([0,1],.70,.67),cardGeometry([1,7],.72,.72),cardGeometry([7,0],.68,.62)];
+  const chunks=[],geometries=[cardGeometry([0,1],.78,1.00),cardGeometry([1,7],.83,1.12),cardGeometry([7,0],.76,.94)];
   const trail=Array.from({length:8},()=>new Vector4(1000,1000,.85,0));
   const uniforms={uWindTime:{value:0},uWind:{value:1},uTrail:{value:trail}};
   const mat=new MeshBasicMaterial({map:atlas,alphaTest:.39,side:DoubleSide,toneMapped:false});
   mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,uniforms);
-    s.vertexShader='varying float vBreeze;\nattribute float bladeFlex;\nuniform float uWindTime;\nuniform float uWind;\nuniform vec4 uTrail[8];\n'+s.vertexShader;
+    s.vertexShader='varying float vBreeze;\nvarying float vBladeHeight;\nattribute float bladeFlex;\nuniform float uWindTime;\nuniform float uWind;\nuniform vec4 uTrail[8];\n'+s.vertexShader;
     s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',String.raw`#include <begin_vertex>
       vec2 origin=instanceMatrix[3].xz;
       float f=bladeFlex;
-      float wave=sin(dot(origin,vec2(.68,.31))-uWindTime*1.65);
-      float gust=.48+.33*wave+.19*sin(dot(origin,vec2(-.15,.95))-uWindTime*2.3);
-      vec2 push=vec2(.91,.42)*(gust*uWind*.26+sin(uWindTime*3.+origin.x*2.)*.025);
+      float wave=sin(dot(origin,vec2(.49,.26))-uWindTime*1.30);
+      float sweep=smoothstep(-.8,.9,wave);
+      float gust=.24+.56*sweep+.20*sin(dot(origin,vec2(-.18,.79))-uWindTime*1.9);
+      vec2 push=vec2(.91,.42)*(gust*uWind*.43+sin(uWindTime*3.7+origin.x*1.7+f*3.)*.039);
       float flatten=0.;
       for(int k=0;k<8;k++){
         vec2 d=origin-uTrail[k].xy;
         float dis=length(d);
         float hit=(1.-smoothstep(.05,uTrail[k].z,dis))*uTrail[k].w;
-        push+=d/max(dis,.04)*hit*.48;
-        flatten=max(flatten,hit*.65);
+        push+=d/max(dis,.04)*hit*.66;
+        flatten=max(flatten,hit*.72);
       }
       vec2 axisX=normalize(instanceMatrix[0].xz);
       vec2 axisZ=normalize(instanceMatrix[2].xz);
       transformed.xz+=vec2(dot(push,axisX),dot(push,axisZ))*f*f;
       transformed.y*=1.-flatten*f;
-      vBreeze=gust*f;
+      vBreeze=gust*f;vBladeHeight=f;
     `);
-    s.fragmentShader='varying float vBreeze;\n'+s.fragmentShader;
-    s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb *= 0.93 + vBreeze * 0.15;');
+    s.fragmentShader='varying float vBreeze;\nvarying float vBladeHeight;\n'+s.fragmentShader;
+    s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat tip=smoothstep(.46,1.,vBladeHeight);\n diffuseColor.rgb *= .88 + vBladeHeight*.12 + vBreeze*.13;\n diffuseColor.rgb += vec3(.035,.032,.009)*tip*vBreeze;');
   };
   let total=0;
   for(let cz=-HALF;cz<HALF;cz+=CELL)for(let cx=-HALF;cx<HALF;cx+=CELL){
@@ -123,25 +124,27 @@ function grassSystem(scene,solids,trees,random,atlas){
       let blocked=false;
       for(const o of solids){const dx=x-o.x,dz=z-o.z;if(dx*dx+dz*dz<(o.r*.8)**2){blocked=true;break}}
       if(blocked)continue;
-      const scale=(.63+random()*.85)*(.82+cluster*.28)*(d<1.8?.70:1);
-      items.push({x,z,y:heightAt(x,z)-.015,ry:.53+(random()-.5)*1.5,sx:scale,sy:scale,sz:scale,c:tuftTint(x,z,trees,Math.floor(random()*tints.length))});
+      const scale=(.66+random()*.76)*(.88+cluster*.23);
+      const tall=.71+.40*cluster+.32*Math.pow(.5+.5*Math.sin(x*.28-z*.37),2);
+      const edge=.46+.54*clamp((d-1.12)/1.0,0,1);
+      items.push({x,z,y:heightAt(x,z)-.015,ry:.53+(random()-.5)*1.5,sx:scale,sy:scale*tall*edge,sz:scale,c:tuftTint(x,z,trees,Math.floor(random()*tints.length))});
     }
     if(items.length===0)continue;
     const geometry=geometries[Math.floor(random()*geometries.length)];
     const mesh=batch(scene,geometry,mat,items,false,false);
     // Wind may extend a blade beyond its static bounding sphere.
-    mesh.boundingSphere.radius+=1;
+    mesh.boundingSphere.radius+=1.7;
     chunks.push({mesh,count:items.length,x:cx+CELL*.5,z:cz+CELL*.5});total+=items.length;
   }
   let trailAge=0,quality=1;
   const update=(t,dt,x,z,wind,rabbits)=>{
     uniforms.uWindTime.value=t;uniforms.uWind.value=wind;
-    trail[0].set(x,z,.82,1);
+    trail[0].set(x,z,1.10,1);
     trailAge+=dt;
     if(trailAge>=.22){
       trailAge=0;
       for(let i=5;i>1;i--)trail[i].copy(trail[i-1]);
-      trail[1].set(x,z,.64,.86);
+      trail[1].set(x,z,.91,.87);
     }
     for(let i=1;i<=5;i++)trail[i].w*=Math.exp(-dt*.72);
     let a=null,b=null,da=100,db=100;
@@ -153,7 +156,7 @@ function grassSystem(scene,solids,trees,random,atlas){
       const d2=(b.x-x)**2+(b.z-z)**2;
       b.mesh.visible=d2<radius*radius;
       // Limit overdraw, not simulation quality; instances are seeded in random order.
-      b.mesh.count=Math.floor(b.count*(quality===0?.62:quality===2?1:.86));
+      b.mesh.count=Math.floor(b.count*(quality===0?.48:quality===2?.91:.70));
     }
   };
   return {update,total,setQuality(q){quality=q}};
@@ -245,7 +248,7 @@ function ancientStones(scene,solids){
   batch(scene,geo,rock,stones,false);batch(scene,geo,moss,mosses,false);
 }
 function motes(scene,random){
-  const count=100,p=new Float32Array(count*3),phase=new Float32Array(count);
+  const count=155,p=new Float32Array(count*3),phase=new Float32Array(count);
   for(let i=0;i<count;i++){p[i*3]=(random()-.5)*SIZE;p[i*3+1]=random()*2+.35;p[i*3+2]=(random()-.5)*SIZE;phase[i]=random()*6.28}
   const geometry=new BufferGeometry();
   geometry.setAttribute('position',new Float32BufferAttribute(p,3));geometry.setAttribute('phase',new Float32BufferAttribute(phase,1));
