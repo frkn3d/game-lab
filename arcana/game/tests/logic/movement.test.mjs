@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {angleDelta,createMotion,stepMotion,collide,gaitPose,solveLeg,settings,seeded} from '../../src/logic/movement.js';
+test('shortest rotation crosses the angle seam',()=>assert.ok(Math.abs(angleDelta(-Math.PI+.05,Math.PI-.05)-.1)<1e-6));
+test('diagonal movement is normalized and frame independent',()=>{const a=createMotion(),b=createMotion();for(let i=0;i<120;i++)stepMotion(a,1,1,1/60,[]);for(let i=0;i<240;i++)stepMotion(b,1,1,1/120,[]);assert.ok(a.speed<=settings.speed+.001);assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<.15)});
+test('collision resolves an overlapping spawn',()=>{const s=createMotion();collide(s,[{x:0,z:0,r:1}],.26,39);assert.ok(Math.hypot(s.x,s.z)>=1.259)});
+test('stance and swing meet at the same foot position',()=>{const p={z:0,lift:0,pitch:0};gaitPose(.62,1,1,p);assert.ok(Math.abs(p.z+.29)<1e-6&&Math.abs(p.lift)<1e-8)});
+test('two-bone leg solution is finite',()=>{const p={hip:0,knee:0};solveLeg(.72,.1,.18,p);assert.ok(Number.isFinite(p.hip)&&p.knee>0)});
+test('seeded world is reproducible',()=>{const a=seeded(80),b=seeded(80);for(let i=0;i<20;i++)assert.equal(a(),b())});
+test('acceleration, turning and deceleration are gradual',()=>{const s=createMotion();stepMotion(s,1,0,1/60,[]);assert.ok(s.speed<settings.speed&&Math.abs(s.yaw)<.1);for(let i=0;i<90;i++)stepMotion(s,1,0,1/60,[]);const before=s.speed;stepMotion(s,0,0,1/60,[]);assert.ok(s.speed>0&&s.speed<before);for(let i=0;i<120;i++)stepMotion(s,0,0,1/60,[]);assert.ok(s.speed<.001)});
