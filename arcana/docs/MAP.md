@@ -1,4 +1,4 @@
-# Arcana v0.0.03 — playtest architecture
+# Arcana v0.0.04 — playtest architecture
 
 Three.js WebGL 2 is used instead of Phaser for a genuine 3D, orthographic action-RPG meadow. The public game-lab repository is the browser playtest, not the private production monorepo.
 
@@ -16,6 +16,7 @@ arcana/
       logic/movement.ts        typed, pure simulation
       logic/movement.js        browser-compatible mirror for Pages
       scenes/world.js          terrain, grass, scenery, particles
+      scenes/art-atlas.js      original foliage atlas and soil texture
       scenes/actors.js         articulated wizard and wildlife
       ui/input.js              keyboard, joystick and tap-to-move
       ui/style.css             safe-area HUD
@@ -30,7 +31,8 @@ arcana/
 | Module | Responsibility | Dependencies |
 | --- | --- | --- |
 | movement | motion, angle smoothing, terrain, gait and IK math | none |
-| world | seeded meadow, instancing, shaders | movement, Three.js |
+| world | seeded meadow, instancing, shaders | movement, art-atlas, Three.js |
+| art-atlas | compact procedural textures and foliage card geometry | movement, Three.js |
 | actors | joints, cloth, wildlife animation | movement, Three.js |
 | input | translate screen input to simulation intent | Three.js, movement |
 | renderer | orthographic camera, quality, shadows and resize | Three.js, movement |

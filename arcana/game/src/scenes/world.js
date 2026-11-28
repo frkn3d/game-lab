@@ -1,14 +1,32 @@
 import {
-  BufferGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial, InstancedMesh,
+  BufferGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial, MeshLambertMaterial, MeshBasicMaterial, InstancedMesh,
   PlaneGeometry, CylinderGeometry, IcosahedronGeometry, SphereGeometry, ConeGeometry,
   Object3D, Vector4, Color, DoubleSide, DynamicDrawUsage, Points, ShaderMaterial,
   AdditiveBlending, Group
 } from '../../../vendor/three/three.module.min.js';
 import { settings, heightAt, pathDistance, seeded, clamp } from '../logic/movement.js';
+import {createArtAtlas,createSoilTexture,cardGeometry,canopyGeometry} from './art-atlas.js';
 
 const SIZE=settings.world, HALF=SIZE*.5, CELL=8;
 const color=new Color();
 const dummy=new Object3D();
+const tints=['#e2efd6','#e9ecc6','#d3e8cc','#f0e7c5','#c9e5cf','#e4edcc'].map(c=>new Color(c));
+const terrainPalette={dark:new Color('#3c6245'),meadow:new Color('#77984f'),sun:new Color('#a7ae69'),edge:new Color('#8b8755'),soil:new Color('#bca184'),worn:new Color('#d4bb97')};
+function canopyShade(x,z,trees){
+  let shadow=0;
+  for(const t of trees){
+    const dx=x-t.x-1.25*t.s,dz=z-t.z+.95*t.s;
+    if(Math.abs(dx)>3.6*t.s||Math.abs(dz)>3.6*t.s)continue;
+    const d2=(dx*dx*.75+dz*dz*1.15)/(t.s*t.s);
+    const h=clamp(1-d2/11,0,1);shadow=Math.max(shadow,h*h*.43);
+  }
+  return 1-shadow;
+}
+function tuftTint(x,z,trees,i){
+  const broad=.5+.5*Math.sin(x*.24+Math.cos(z*.18)*1.8);
+  const shade=canopyShade(x,z,trees);
+  return color.copy(tints[i%tints.length]).multiplyScalar(shade*(.80+.20*broad)).getHex();
+}
 
 function standard(params={}) {
   return new MeshStandardMaterial({roughness:.88,metalness:0,...params});
@@ -39,76 +57,44 @@ function irregularGeometry(detail,amount) {
     cs.push(v,v,v);
   }
   geo.setAttribute('color',new Float32BufferAttribute(cs,3));
-  return geo;
+  geo.computeVertexNormals();return geo;
 }
 function terrain(scene,trees){
-  const geo=new PlaneGeometry(SIZE,SIZE,128,128).rotateX(-Math.PI/2);
+  const geo=new PlaneGeometry(SIZE,SIZE,96,96).rotateX(-Math.PI/2);
   const pos=geo.attributes.position,cs=[];
-  const moss=new Color('#456239'),sun=new Color('#8d9e55'),dark=new Color('#344c33'),earth=new Color('#a88b62'),edge=new Color('#756d40');
+  const {dark,meadow,sun,edge,soil,worn}=terrainPalette;
   for(let i=0;i<pos.count;i++){
     const x=pos.getX(i),z=pos.getZ(i),y=heightAt(x,z);
     pos.setY(i,y);
-    const n=.5+.25*Math.sin(x*.37+Math.cos(z*.28)*2)+.20*Math.sin(z*.61-x*.17);
-    color.copy(moss).lerp(sun,clamp(n,0,1)*.7);
-    const shade=.5+.5*Math.cos(x*.73+z*.54);
-    color.lerp(dark,shade*.15);
-    const d=pathDistance(x,z),width=1.22+.20*Math.sin(z*.7);
-    const w=1-clamp((d-width)/.65,0,1);
-    if(w>0)color.lerp(edge,Math.min(1,w*2)).lerp(earth,w*w*.92);
-    for(const t of trees){
-      const dx=x-t.x,dz=z-t.z,dist2=dx*dx+dz*dz;
-      if(dist2<4)color.multiplyScalar(1-.20*(1-Math.sqrt(dist2)/2));
+    const n=clamp(.48+.27*Math.sin(x*.28+Math.cos(z*.24)*1.8)+.17*Math.sin(z*.66-x*.21),0,1);
+    color.copy(dark).lerp(meadow,.30+n*.65).lerp(sun,Math.max(0,(n-.55)*.62));
+    const d=pathDistance(x,z),width=1.16+.16*Math.sin(z*.7)+.12*Math.sin(z*1.86);
+    const w=1-clamp((d-width)/.54,0,1),smooth=w*w*(3-2*w);
+    if(w>0){
+      color.lerp(edge,Math.min(1,w*2)).lerp(soil,smooth);
+      const wear=clamp(1-Math.abs(d-.50)/.48,0,1)*smooth;
+      color.lerp(worn,wear*.44);
     }
+    color.multiplyScalar(canopyShade(x,z,trees));
     cs.push(color.r,color.g,color.b);
   }
   geo.setAttribute('color',new Float32BufferAttribute(cs,3));geo.computeVertexNormals();
-  const mat=standard({vertexColors:true});
-  mat.onBeforeCompile=s=>{
-    s.vertexShader='varying vec2 vGround;\n'+s.vertexShader;
-    s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvGround = position.xz;');
-    s.fragmentShader='varying vec2 vGround;\nfloat grain(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\nfloat soilNoise(vec2 p){vec2 i=floor(p);vec2 f=fract(p);f=f*f*(3.-2.*f);return mix(mix(grain(i),grain(i+vec2(1.,0.)),f.x),mix(grain(i+vec2(0.,1.)),grain(i+1.),f.x),f.y);}\n'+s.fragmentShader;
-    s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat grain1=soilNoise(vGround*52.); float grain2=soilNoise(vGround*9.); diffuseColor.rgb *= .83+.15*grain1+.21*grain2;');
-  };
+  const mat=new MeshLambertMaterial({vertexColors:true,map:createSoilTexture()});
   const mesh=new Mesh(geo,mat);mesh.receiveShadow=true;scene.add(mesh);
 }
-function grassGeometry(){
-  const rand=seeded(742),p=[],cs=[],flex=[],indices=[];
-  const root=new Color('#283f27'),mid=new Color('#708b45'),tip=new Color('#bfd086');
-  for(let b=0;b<5;b++){
-    const a=b*2.399+rand()*.35,dx=Math.cos(a),dz=Math.sin(a),sideX=-dz,sideZ=dx;
-    const h=.33+rand()*.33,w=.045+rand()*.037,curve=.17+rand()*.19;
-    const bx=dx*(.02+rand()*.075),bz=dz*(.02+rand()*.075);
-    let start=p.length/3;
-    for(let s=0;s<=3;s++){
-      const f=s/3,y=h*f,bend=curve*f*f,half=w*Math.pow(1-f,.68)+.001;
-      color.copy(root).lerp(mid,Math.min(1,f*2)).lerp(tip,Math.max(0,(f-.48)/.52)*.78);
-      color.multiplyScalar(.88+rand()*.16);
-      for(let j=-1;j<=1;j+=2){
-        p.push(bx+dx*bend+sideX*half*j,y,bz+dz*bend+sideZ*half*j);
-        cs.push(color.r,color.g,color.b);flex.push(f);
-      }
-      if(s<3){const k=start+s*2;indices.push(k,k+2,k+1,k+1,k+2,k+3)}
-    }
-  }
-  const geo=new BufferGeometry();
-  geo.setAttribute('position',new Float32BufferAttribute(p,3));
-  geo.setAttribute('color',new Float32BufferAttribute(cs,3));
-  geo.setAttribute('bladeFlex',new Float32BufferAttribute(flex,1));
-  geo.setIndex(indices);geo.computeVertexNormals();return geo;
-}
-function grassSystem(scene,solids,random){
-  const chunks=[],geometry=grassGeometry();
+function grassSystem(scene,solids,trees,random,atlas){
+  const chunks=[],geometries=[cardGeometry([0,1],.70,.67),cardGeometry([1,7],.72,.72),cardGeometry([7,0],.68,.62)];
   const trail=Array.from({length:8},()=>new Vector4(1000,1000,.85,0));
   const uniforms={uWindTime:{value:0},uWind:{value:1},uTrail:{value:trail}};
-  const mat=standard({vertexColors:true,side:DoubleSide,roughness:.98});
+  const mat=new MeshBasicMaterial({map:atlas,alphaTest:.39,side:DoubleSide,toneMapped:false});
   mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,uniforms);
-    s.vertexShader='attribute float bladeFlex;\nuniform float uWindTime;\nuniform float uWind;\nuniform vec4 uTrail[8];\n'+s.vertexShader;
+    s.vertexShader='varying float vBreeze;\nattribute float bladeFlex;\nuniform float uWindTime;\nuniform float uWind;\nuniform vec4 uTrail[8];\n'+s.vertexShader;
     s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',String.raw`#include <begin_vertex>
       vec2 origin=instanceMatrix[3].xz;
       float f=bladeFlex;
       float wave=sin(dot(origin,vec2(.68,.31))-uWindTime*1.65);
-      float gust=.55+.32*wave+.13*sin(dot(origin,vec2(-.15,.95))-uWindTime*2.3);
+      float gust=.48+.33*wave+.19*sin(dot(origin,vec2(-.15,.95))-uWindTime*2.3);
       vec2 push=vec2(.91,.42)*(gust*uWind*.26+sin(uWindTime*3.+origin.x*2.)*.025);
       float flatten=0.;
       for(int k=0;k<8;k++){
@@ -122,9 +108,11 @@ function grassSystem(scene,solids,random){
       vec2 axisZ=normalize(instanceMatrix[2].xz);
       transformed.xz+=vec2(dot(push,axisX),dot(push,axisZ))*f*f;
       transformed.y*=1.-flatten*f;
+      vBreeze=gust*f;
     `);
+    s.fragmentShader='varying float vBreeze;\n'+s.fragmentShader;
+    s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb *= 0.93 + vBreeze * 0.15;');
   };
-  const palettes=['#d4e3b4','#eddfac','#d0e2bd','#c5dbab','#bcdac0','#e2e7bd','#d7e5c6'];
   let total=0;
   for(let cz=-HALF;cz<HALF;cz+=CELL)for(let cx=-HALF;cx<HALF;cx+=CELL){
     const items=[];
@@ -136,10 +124,11 @@ function grassSystem(scene,solids,random){
       for(const o of solids){const dx=x-o.x,dz=z-o.z;if(dx*dx+dz*dz<(o.r*.8)**2){blocked=true;break}}
       if(blocked)continue;
       const scale=(.63+random()*.85)*(.82+cluster*.28)*(d<1.8?.70:1);
-      items.push({x,z,y:heightAt(x,z)-.015,ry:random()*Math.PI*2,sx:scale,sy:scale,sz:scale,c:palettes[Math.floor(random()*palettes.length)]});
+      items.push({x,z,y:heightAt(x,z)-.015,ry:.53+(random()-.5)*1.5,sx:scale,sy:scale,sz:scale,c:tuftTint(x,z,trees,Math.floor(random()*tints.length))});
     }
     if(items.length===0)continue;
-    const mesh=batch(scene,geometry,mat,items,false,true);
+    const geometry=geometries[Math.floor(random()*geometries.length)];
+    const mesh=batch(scene,geometry,mat,items,false,false);
     // Wind may extend a blade beyond its static bounding sphere.
     mesh.boundingSphere.radius+=1;
     chunks.push({mesh,count:items.length,x:cx+CELL*.5,z:cz+CELL*.5});total+=items.length;
@@ -164,15 +153,16 @@ function grassSystem(scene,solids,random){
       const d2=(b.x-x)**2+(b.z-z)**2;
       b.mesh.visible=d2<radius*radius;
       // Limit overdraw, not simulation quality; instances are seeded in random order.
-      b.mesh.count=Math.floor(b.count*(quality===0?.48:quality===2?.90:.70));
+      b.mesh.count=Math.floor(b.count*(quality===0?.62:quality===2?1:.86));
     }
   };
   return {update,total,setQuality(q){quality=q}};
 }
-function scenery(scene,trees,rocks,random) {
-  const wood=standard({color:'#ffffff'}),foliage=standard({vertexColors:true,color:'#ffffff'}),stone=standard({vertexColors:true,color:'#ffffff'});
-  const trunks=[],roots=[],branches=[],crowns=[],bushes=[],stones=[],pebbles=[],flowerStems=[],flowerHeads=[];
-  const treeColors=['#54784a','#607d48','#6a894b','#799356','#486e49'];
+function scenery(scene,trees,rocks,random,atlas) {
+  const wood=new MeshLambertMaterial({color:'#ffffff'}),foliage=new MeshLambertMaterial({vertexColors:true,color:'#ffffff'}),stone=new MeshLambertMaterial({vertexColors:true,color:'#ffffff'});
+  const leafMat=new MeshBasicMaterial({map:atlas,alphaTest:.42,side:DoubleSide,toneMapped:false});
+  const trunks=[],roots=[],branches=[],crowns=[],bushes=[],stones=[],pebbles=[],sprays=[],warmSprays=[],ferns=[],wildflowers=[],daisies=[];
+  const treeColors=['#416f4d','#537b50','#648645','#6f914d','#3c694e'];
   for(const t of trees){
     const {x,z,s}=t,y=heightAt(x,z),lean=(random()-.5)*.13;
     trunks.push({x,y:y+1.6*s,z,sx:.22*s,sy:3.2*s,sz:.22*s,rz:lean,c:'#66513b'});
@@ -185,36 +175,56 @@ function scenery(scene,trees,rocks,random) {
       const a=i*2.399+random()*.2,rx=Math.sin(a)*.64,rz=-Math.cos(a)*.64;
       branches.push({x:x+Math.cos(a)*.47*s,y:y+2.25*s,z:z+Math.sin(a)*.47*s,sx:.09*s,sy:1.7*s,sz:.09*s,rx,rz,c:'#6c563b'});
       const r=.85+random()*.35;
-      crowns.push({x:x+Math.cos(a)*.90*s,y:y+(2.86+random()*.55)*s,z:z+Math.sin(a)*.90*s,sx:r*s,sy:(.75+random()*.52)*s,sz:r*s,ry:a,rz:(random()-.5)*.4,c:treeColors[(i+t.variant)%treeColors.length]});
+      const cy=y+(2.86+random()*.55)*s,cx=x+Math.cos(a)*.90*s,cz=z+Math.sin(a)*.90*s;
+      crowns.push({x:cx,y:cy,z:cz,sx:r*s,sy:(.62+random()*.32)*s,sz:r*s,ry:a,rz:(random()-.5)*.4,c:treeColors[(i+t.variant)%treeColors.length]});
+      const list=t.variant===3?warmSprays:sprays;
+      for(let j=0;j<3;j++){
+        const angle=a+j*2.1,reach=(.38+random()*.52)*r*s;
+        list.push({x:cx+Math.cos(angle)*reach,y:cy+(.33+random()*.40)*s,z:cz+Math.sin(angle)*reach,sx:(.60+random()*.35)*s,sy:1,sz:(.60+random()*.30)*s,rx:(random()-.5)*.6,ry:angle,rz:(random()-.5)*.65,c:j===0?'#e4ebcf':'#c2d7b3'});
+      }
     }
-    crowns.push({x,y:y+3.88*s,z,sx:1.19*s,sy:1.27*s,sz:1.10*s,ry:random()*6.28,c:treeColors[t.variant%treeColors.length]});
+    crowns.push({x,y:y+3.64*s,z,sx:1.10*s,sy:.91*s,sz:1.05*s,ry:random()*6.28,c:treeColors[t.variant%treeColors.length]});
+    const list=t.variant===3?warmSprays:sprays;
+    for(let j=0;j<5;j++){const a=j*2.399;list.push({x:x+Math.cos(a)*.56*s,y:y+(4.05+.20*random())*s,z:z+Math.sin(a)*.56*s,sx:.75*s,sy:1,sz:.77*s,rx:(random()-.5)*.4,ry:a,rz:(random()-.5)*.4,c:'#e9efd1'})}
   }
   for(const o of rocks)stones.push({x:o.x,y:heightAt(o.x,o.z)+o.r*.32,z:o.z,sx:o.r,sy:o.r*.76,sz:o.r*.78,ry:random()*6.28,rz:(random()-.5)*.22,c:random()<.55?'#868b77':'#a4a18c'});
   for(let i=0;i<900;i++){
     const x=(random()-.5)*SIZE,z=(random()-.5)*SIZE,d=pathDistance(x,z);
     if(d<1.48&&random()<.8){let r=.03+random()*.065;pebbles.push({x,z,y:heightAt(x,z)+.012,sx:r,sy:r*.37,sz:r*.75,ry:random()*6.28,c:random()<.5?'#b7a38a':'#77755e'})}
-    else if(d>2&&random()<.17){
+    else if(d>2&&random()<.23){
       const s=.22+random()*.30;
-      for(let j=0;j<3;j++){const a=j*2.399; bushes.push({x:x+Math.cos(a)*s*.4,z:z+Math.sin(a)*s*.4,y:heightAt(x,z)+s*.42,sx:s*.75,sy:s*.65,sz:s*.75,ry:a,c:random()<.5?'#648447':'#849956'})}
+      if(random()<.65)ferns.push({x,z,y:heightAt(x,z),sx:s*2,sy:s*2,sz:s*2,ry:.53+(random()-.5),c:tuftTint(x,z,trees,1)});
+      else for(let j=0;j<3;j++){const a=j*2.399; bushes.push({x:x+Math.cos(a)*s*.4,z:z+Math.sin(a)*s*.4,y:heightAt(x,z)+s*.42,sx:s*.75,sy:s*.65,sz:s*.75,ry:a,c:random()<.5?'#648447':'#849956'})}
     }
   }
-  for(let i=0;i<650;i++){
-    const z=(random()-.5)*SIZE,center=2.6*Math.sin(z*.125)+1.1*Math.sin(z*.32),x=center+(random()<.5?-1:1)*(1.7+random()*9);
-    if(Math.sin(x*.62+z*.4)<-.25)continue;
-    const y=heightAt(x,z),h=.2+random()*.27,s=.045+random()*.032;
-    flowerStems.push({x,y:y+h*.5,z,sx:.011,sy:h,sz:.011,c:'#677e42'});
-    flowerHeads.push({x,y:y+h,z,sx:s,sy:s*.46,sz:s,ry:random()*6.28,c:random()<.4?'#d5bce4':random()<.6?'#f4dfa0':'#f2eee0'});
+  // Flower drifts follow irregular patches, not isolated primitive spheres.
+  for(let i=0;i<92;i++){
+    const z=(random()-.5)*(SIZE-4),center=2.6*Math.sin(z*.125)+1.1*Math.sin(z*.32),x=center+(random()<.5?-1:1)*(2+random()*8);
+    const list=random()<.43?wildflowers:daisies;
+    for(let j=0;j<8;j++){
+      const a=random()*6.28,r=Math.sqrt(random())*1.1,xx=x+Math.cos(a)*r,zz=z+Math.sin(a)*r;
+      if(pathDistance(xx,zz)<1.6)continue;
+      const s=.62+random()*.55;
+      list.push({x:xx,y:heightAt(xx,zz),z:zz,sx:s,sy:s,sz:s,ry:.53+(random()-.5)*.9,c:tuftTint(xx,zz,trees,2)});
+    }
   }
-  batch(scene,new CylinderGeometry(.46,1,1,9),wood,trunks);
-  batch(scene,new IcosahedronGeometry(1,0),wood,roots);
-  batch(scene,new CylinderGeometry(.45,1,1,7),wood,branches);
-  batch(scene,irregularGeometry(1,.14),foliage,crowns);
+  // A few deliberately composed silhouettes near the first clearing.
+  for(let j=0;j<18;j++){
+    const a=j*2.399,r=.65+random()*1.15,x=-3.25+Math.cos(a)*r,z=-3.2+Math.sin(a)*r;
+    ferns.push({x,y:heightAt(x,z),z,sx:.8+random()*.4,sy:.85+random()*.3,sz:1,ry:a,c:'#dbe9c7'});
+  }
+  batch(scene,new CylinderGeometry(.46,1,1,8),wood,trunks,false);
+  batch(scene,new IcosahedronGeometry(1,0),wood,roots,false);
+  batch(scene,new CylinderGeometry(.45,1,1,6),wood,branches,false);
+  batch(scene,irregularGeometry(1,.16),foliage,crowns,false);
+  batch(scene,canopyGeometry(3),leafMat,sprays,false,false);
+  batch(scene,canopyGeometry(6),leafMat,warmSprays,false,false);
   batch(scene,irregularGeometry(1,.13),foliage,bushes,false);
-  batch(scene,irregularGeometry(1,.20),stone,stones);
+  batch(scene,irregularGeometry(1,.20),stone,stones,false);
   batch(scene,irregularGeometry(0,.10),stone,pebbles,false);
-  batch(scene,new CylinderGeometry(1,1,1,5),wood,flowerStems,false);
-  const petalGeo=new SphereGeometry(1,7,4);
-  batch(scene,petalGeo,wood,flowerHeads,false);
+  batch(scene,cardGeometry([2],1.05,.92,[-.65,.65],2),leafMat,ferns,false,false);
+  batch(scene,cardGeometry([4],.48,.76,[-.52,.52],2),leafMat,wildflowers,false,false);
+  batch(scene,cardGeometry([5],.48,.54,[-.52,.52],2),leafMat,daisies,false,false);
 }
 function ancientStones(scene,solids){
   // A small ruined waymarker: the only constructed element in the meadow.
@@ -232,7 +242,7 @@ function ancientStones(scene,solids){
     solids.push({x,z,r:.35});
   }
   stones.push({x:centerX,y:heightAt(centerX,centerZ)+1.85,z:centerZ,sx:1.03,sy:.28,sz:.34,rz:.08,c:'#a2a193'});
-  batch(scene,geo,rock,stones);batch(scene,geo,moss,mosses,false);
+  batch(scene,geo,rock,stones,false);batch(scene,geo,moss,mosses,false);
 }
 function motes(scene,random){
   const count=100,p=new Float32Array(count*3),phase=new Float32Array(count);
@@ -263,8 +273,9 @@ export function createWorld(scene){
     if(pathDistance(x,z)<1.8||x*x+z*z<8)continue;
     const r=.17+random()*.45,o={x,z,r};rocks.push(o);solids.push(o);
   }
-  terrain(scene,trees);scenery(scene,trees,rocks,random);ancientStones(scene,solids);
-  const grass=grassSystem(scene,solids,random),particles=motes(scene,random);
+  const atlas=createArtAtlas();
+  terrain(scene,trees);scenery(scene,trees,rocks,random,atlas);ancientStones(scene,solids);
+  const grass=grassSystem(scene,solids,trees,random,atlas),particles=motes(scene,random);
   return {solids,grassCount:grass.total,
     update(time,dt,x,z,wind,dpr,rabbits){grass.update(time,dt,x,z,wind,rabbits);particles.update(time,dpr)},
     setQuality(q){grass.setQuality(q);particles.setQuality(q)}

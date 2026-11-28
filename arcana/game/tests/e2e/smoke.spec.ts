@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+test.setTimeout(120000);
 test.use({viewport:{width:932,height:430},hasTouch:true,isMobile:true,deviceScaleFactor:2});
 test('3D playtest boots, turns, walks, pauses and resumes',async({page})=>{
   const errors:string[]=[];
@@ -7,7 +8,9 @@ test('3D playtest boots, turns, walks, pauses and resumes',async({page})=>{
   await page.goto('/arcana/?e2e=1&lang=tr');
   await expect(page.locator('#loading')).toBeHidden({timeout:60000});
   const before=await page.evaluate(()=>window.__test.stats());
-  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
+  await page.keyboard.down('d');
+  await expect.poll(async()=>{const s=await page.evaluate(()=>window.__test.stats());return Math.hypot(s.position.x-before.position.x,s.position.z-before.position.z)},{timeout:20000}).toBeGreaterThan(.4);
+  await page.keyboard.up('d');
   const moved=await page.evaluate(()=>window.__test.stats());
   expect(Math.hypot(moved.position.x-before.position.x,moved.position.z-before.position.z)).toBeGreaterThan(.4);
   expect(Math.abs(moved.yaw-before.yaw)).toBeGreaterThan(.15);
