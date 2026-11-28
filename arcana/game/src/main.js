@@ -45,17 +45,17 @@ async function init(){
     function stats(){
       return {fps,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,grass:world.grassCount,quality,position:{x:s.x,z:s.z},yaw:s.yaw,blend:s.blend};
     }
-    function render(dt){
+    function render(dt,now=0,realDt=dt){
       time+=dt;
       const direction=input.sample(s.x,s.z);
       stepMotion(s,direction.x,direction.y,dt,world.solids);
       lastWind+=(windValues[wind]-lastWind)*(1-Math.exp(-dt*2.5));
       wizard.update(s,time,dt,lastWind);
       animals.update(time,dt,s);
-      world.update(time,dt,s.x,s.z,lastWind,engine.ratio);
+      world.update(time,dt,s.x,s.z,lastWind,engine.ratio,animals.rabbits);
       engine.follow(s.x,heightAt(s.x,s.z),s.z,dt);
       renderer.render(scene,camera);
-      frames++;elapsed+=dt;
+      frames++;elapsed+=realDt;
       if(elapsed>=.9){
         fps=Math.round(frames/elapsed);frames=0;elapsed=0;
         if(showStats)perf.textContent=fps+' FPS  ·  '+renderer.info.render.calls+' DC  ·  '+Math.round(renderer.info.render.triangles/1000)+'K TRI';
@@ -68,7 +68,7 @@ async function init(){
       }
     }
     applyQuality(quality);refreshLabels();
-    wizard.update(s,0,1/60,lastWind);animals.update(0,1/60,s);world.update(0,1/60,s.x,s.z,lastWind,engine.ratio);
+    wizard.update(s,0,1/60,lastWind);animals.update(0,1/60,s);world.update(0,1/60,s.x,s.z,lastWind,engine.ratio,animals.rabbits);
     engine.follow(s.x,heightAt(s.x,s.z),s.z,1/60);
     await renderer.compileAsync(scene,camera);
     render(1/60);loading.hidden=true;

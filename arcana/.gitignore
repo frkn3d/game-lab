@@ -1,0 +1,5 @@
+game/node_modules/
+game/dist/
+game/test-results/
+game/playwright-report/
+game/coverage/
