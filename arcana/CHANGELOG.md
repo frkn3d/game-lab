@@ -2,6 +2,10 @@
 
 Playtest labels use a two-digit patch (0.0.03, 0.0.04, ...); package.json uses valid unpadded SemVer (0.0.3, 0.0.4, ...). Increase the patch by one per playtest update. Earlier playtests are listed using this numbering convention.
 
+## 0.0.06 — Silverwind
+- World-space foot contacts, articulated casting and aimed arcane bolt with pooled effects.
+- Near geometric grass, detailed soil, bark and canopy textures, richer plant clusters.
+
 ## 0.0.05 — Grey Wanderer
 - Grey clothing, silver trim, shoulder mantle and ankle-length articulated cloak.
 - Fixed cloth animation to write directly into the geometry position buffer.

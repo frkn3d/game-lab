@@ -7,6 +7,8 @@ import {
 import { settings, heightAt, pathDistance, seeded, clamp } from '../logic/movement.js';
 import {createArtAtlas,createSoilTexture,cardGeometry,canopyGeometry} from './art-atlas.js';
 
+import {createDetailedSoil,createBarkTexture,createCrownTexture,organicCrownGeometry,silverField,bladeTuft} from './cinematic-art.js';
+import {WIND_GLSL} from '../logic/wind-field.js';
 const SIZE=settings.world, HALF=SIZE*.5, CELL=8;
 const color=new Color();
 const dummy=new Object3D();
@@ -79,26 +81,26 @@ function terrain(scene,trees){
     cs.push(color.r,color.g,color.b);
   }
   geo.setAttribute('color',new Float32BufferAttribute(cs,3));geo.computeVertexNormals();
-  const mat=new MeshLambertMaterial({vertexColors:true,map:createSoilTexture()});
+  const mat=new MeshLambertMaterial({vertexColors:true,map:createDetailedSoil()});
   const mesh=new Mesh(geo,mat);mesh.receiveShadow=true;scene.add(mesh);
 }
 function grassSystem(scene,solids,trees,random,atlas){
-  const chunks=[],geometries=[cardGeometry([0,1],.78,1.00),cardGeometry([1,7],.83,1.12),cardGeometry([7,0],.76,.94)];
-  const trail=Array.from({length:8},()=>new Vector4(1000,1000,.85,0));
+  const chunks=[],nearGeometry=bladeTuft(920,true),geometries=[cardGeometry([0,1],.78,1.00),cardGeometry([1,7],.83,1.12),cardGeometry([7,0],.76,.94)];
+  const trail=Array.from({length:9},()=>new Vector4(1000,1000,.85,0));
   const uniforms={uWindTime:{value:0},uWind:{value:1},uTrail:{value:trail}};
   const mat=new MeshBasicMaterial({map:atlas,alphaTest:.39,side:DoubleSide,toneMapped:false});
   mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,uniforms);
-    s.vertexShader='varying float vBreeze;\nvarying float vBladeHeight;\nattribute float bladeFlex;\nuniform float uWindTime;\nuniform float uWind;\nuniform vec4 uTrail[8];\n'+s.vertexShader;
+    s.vertexShader=WIND_GLSL+'\n'+'varying float vBreeze;\nvarying float vBladeHeight;\nattribute float bladeFlex;\nuniform float uWindTime;\nuniform float uWind;\nuniform vec4 uTrail[9];\n'+s.vertexShader;
     s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',String.raw`#include <begin_vertex>
       vec2 origin=instanceMatrix[3].xz;
       float f=bladeFlex;
       float wave=sin(dot(origin,vec2(.49,.26))-uWindTime*1.30);
       float sweep=smoothstep(-.8,.9,wave);
-      float gust=.24+.56*sweep+.20*sin(dot(origin,vec2(-.18,.79))-uWindTime*1.9);
+      float gust=arcanaWind(origin,uWindTime);
       vec2 push=vec2(.91,.42)*(gust*uWind*.43+sin(uWindTime*3.7+origin.x*1.7+f*3.)*.039);
       float flatten=0.;
-      for(int k=0;k<8;k++){
+      for(int k=0;k<9;k++){
         vec2 d=origin-uTrail[k].xy;
         float dis=length(d);
         float hit=(1.-smoothstep(.05,uTrail[k].z,dis))*uTrail[k].w;
@@ -114,6 +116,7 @@ function grassSystem(scene,solids,trees,random,atlas){
     s.fragmentShader='varying float vBreeze;\nvarying float vBladeHeight;\n'+s.fragmentShader;
     s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat tip=smoothstep(.46,1.,vBladeHeight);\n diffuseColor.rgb *= .88 + vBladeHeight*.12 + vBreeze*.13;\n diffuseColor.rgb += vec3(.035,.032,.009)*tip*vBreeze;');
   };
+  const nearMat=new MeshBasicMaterial({vertexColors:true,side:DoubleSide,toneMapped:false});nearMat.onBeforeCompile=mat.onBeforeCompile;nearMat.customProgramCacheKey=()=> 'silver-near';
   let total=0;
   for(let cz=-HALF;cz<HALF;cz+=CELL)for(let cx=-HALF;cx<HALF;cx+=CELL){
     const items=[];
@@ -125,19 +128,20 @@ function grassSystem(scene,solids,trees,random,atlas){
       for(const o of solids){const dx=x-o.x,dz=z-o.z;if(dx*dx+dz*dz<(o.r*.8)**2){blocked=true;break}}
       if(blocked)continue;
       const scale=(.66+random()*.76)*(.88+cluster*.23);
-      const tall=.71+.40*cluster+.32*Math.pow(.5+.5*Math.sin(x*.28-z*.37),2);
+      const tall=.71+.40*silverField(x,z)+.32*Math.pow(.5+.5*Math.sin(x*.28-z*.37),2);
       const edge=.46+.54*clamp((d-1.12)/1.0,0,1);
       items.push({x,z,y:heightAt(x,z)-.015,ry:.53+(random()-.5)*1.5,sx:scale,sy:scale*tall*edge,sz:scale,c:tuftTint(x,z,trees,Math.floor(random()*tints.length))});
     }
     if(items.length===0)continue;
     const geometry=geometries[Math.floor(random()*geometries.length)];
     const mesh=batch(scene,geometry,mat,items,false,false);
+    const near=batch(scene,nearGeometry,nearMat,items,false,false);near.boundingSphere.radius+=1.7;near.visible=false;
     // Wind may extend a blade beyond its static bounding sphere.
     mesh.boundingSphere.radius+=1.7;
-    chunks.push({mesh,count:items.length,x:cx+CELL*.5,z:cz+CELL*.5});total+=items.length;
+    chunks.push({mesh,near,count:items.length,x:cx+CELL*.5,z:cz+CELL*.5});total+=items.length;
   }
   let trailAge=0,quality=1;
-  const update=(t,dt,x,z,wind,rabbits)=>{
+  const update=(t,dt,x,z,wind,rabbits,signals)=>{
     uniforms.uWindTime.value=t;uniforms.uWind.value=wind;
     trail[0].set(x,z,1.10,1);
     trailAge+=dt;
@@ -151,10 +155,11 @@ function grassSystem(scene,solids,trees,random,atlas){
     if(rabbits)for(const rabbit of rabbits){const r=rabbit.s,d=(r.x-x)**2+(r.z-z)**2;if(d<da){b=a;db=da;a=r;da=d}else if(d<db){b=r;db=d}}
     if(a)trail[6].set(a.x,a.z,.34,.53);else trail[6].w=0;
     if(b)trail[7].set(b.x,b.z,.34,.53);else trail[7].w=0;
+    const effect=signals?.find(o=>o.active);if(effect)trail[8].set(effect.x,effect.z,.95,.85);else trail[8].w=0;
     const radius=quality===0?20:27;
     for(const b of chunks){
       const d2=(b.x-x)**2+(b.z-z)**2;
-      b.mesh.visible=d2<radius*radius;
+      b.near.visible=quality>0&&d2<25;b.mesh.visible=!b.near.visible&&d2<radius*radius;b.near.count=Math.floor(b.count*.42);
       // Limit overdraw, not simulation quality; instances are seeded in random order.
       b.mesh.count=Math.floor(b.count*(quality===0?.48:quality===2?.91:.70));
     }
@@ -162,7 +167,7 @@ function grassSystem(scene,solids,trees,random,atlas){
   return {update,total,setQuality(q){quality=q}};
 }
 function scenery(scene,trees,rocks,random,atlas) {
-  const wood=new MeshLambertMaterial({color:'#ffffff'}),foliage=new MeshLambertMaterial({vertexColors:true,color:'#ffffff'}),stone=new MeshLambertMaterial({vertexColors:true,color:'#ffffff'});
+  const wood=new MeshLambertMaterial({color:'#ffffff',map:createBarkTexture()}),foliage=new MeshLambertMaterial({vertexColors:true,color:'#ffffff',map:createCrownTexture()}),stone=new MeshLambertMaterial({vertexColors:true,color:'#ffffff'});
   const leafMat=new MeshBasicMaterial({map:atlas,alphaTest:.42,side:DoubleSide,toneMapped:false});
   const trunks=[],roots=[],branches=[],crowns=[],bushes=[],stones=[],pebbles=[],sprays=[],warmSprays=[],ferns=[],wildflowers=[],daisies=[];
   const treeColors=['#416f4d','#537b50','#648645','#6f914d','#3c694e'];
@@ -191,17 +196,17 @@ function scenery(scene,trees,rocks,random,atlas) {
     for(let j=0;j<5;j++){const a=j*2.399;list.push({x:x+Math.cos(a)*.56*s,y:y+(4.05+.20*random())*s,z:z+Math.sin(a)*.56*s,sx:.75*s,sy:1,sz:.77*s,rx:(random()-.5)*.4,ry:a,rz:(random()-.5)*.4,c:'#e9efd1'})}
   }
   for(const o of rocks)stones.push({x:o.x,y:heightAt(o.x,o.z)+o.r*.32,z:o.z,sx:o.r,sy:o.r*.76,sz:o.r*.78,ry:random()*6.28,rz:(random()-.5)*.22,c:random()<.55?'#868b77':'#a4a18c'});
-  for(let i=0;i<900;i++){
+  for(let i=0;i<1120;i++){
     const x=(random()-.5)*SIZE,z=(random()-.5)*SIZE,d=pathDistance(x,z);
     if(d<1.48&&random()<.8){let r=.03+random()*.065;pebbles.push({x,z,y:heightAt(x,z)+.012,sx:r,sy:r*.37,sz:r*.75,ry:random()*6.28,c:random()<.5?'#b7a38a':'#77755e'})}
     else if(d>2&&random()<.23){
-      const s=.22+random()*.30;
+      const s=.30+random()*.45;
       if(random()<.65)ferns.push({x,z,y:heightAt(x,z),sx:s*2,sy:s*2,sz:s*2,ry:.53+(random()-.5),c:tuftTint(x,z,trees,1)});
       else for(let j=0;j<3;j++){const a=j*2.399; bushes.push({x:x+Math.cos(a)*s*.4,z:z+Math.sin(a)*s*.4,y:heightAt(x,z)+s*.42,sx:s*.75,sy:s*.65,sz:s*.75,ry:a,c:random()<.5?'#648447':'#849956'})}
     }
   }
   // Flower drifts follow irregular patches, not isolated primitive spheres.
-  for(let i=0;i<92;i++){
+  for(let i=0;i<112;i++){
     const z=(random()-.5)*(SIZE-4),center=2.6*Math.sin(z*.125)+1.1*Math.sin(z*.32),x=center+(random()<.5?-1:1)*(2+random()*8);
     const list=random()<.43?wildflowers:daisies;
     for(let j=0;j<8;j++){
@@ -219,7 +224,7 @@ function scenery(scene,trees,rocks,random,atlas) {
   batch(scene,new CylinderGeometry(.46,1,1,8),wood,trunks,false);
   batch(scene,new IcosahedronGeometry(1,0),wood,roots,false);
   batch(scene,new CylinderGeometry(.45,1,1,6),wood,branches,false);
-  batch(scene,irregularGeometry(1,.16),foliage,crowns,false);
+  batch(scene,organicCrownGeometry(),foliage,crowns,false);
   batch(scene,canopyGeometry(3),leafMat,sprays,false,false);
   batch(scene,canopyGeometry(6),leafMat,warmSprays,false,false);
   batch(scene,irregularGeometry(1,.13),foliage,bushes,false);
@@ -280,7 +285,7 @@ export function createWorld(scene){
   terrain(scene,trees);scenery(scene,trees,rocks,random,atlas);ancientStones(scene,solids);
   const grass=grassSystem(scene,solids,trees,random,atlas),particles=motes(scene,random);
   return {solids,grassCount:grass.total,
-    update(time,dt,x,z,wind,dpr,rabbits){grass.update(time,dt,x,z,wind,rabbits);particles.update(time,dpr)},
+    update(time,dt,x,z,wind,dpr,rabbits,signals){grass.update(time,dt,x,z,wind,rabbits,signals);particles.update(time,dpr)},
     setQuality(q){grass.setQuality(q);particles.setQuality(q)}
   };
 }

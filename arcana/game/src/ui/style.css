@@ -20,3 +20,5 @@
 #status{color:#d3dec8;max-width:360px}
 #legacy{color:#e8d6a3;text-decoration:underline}
 @media (max-height:450px){.brand{top:calc(9px + env(safe-area-inset-top))}.brand h1{font-size:23px}#joystick{width:98px;height:98px;bottom:calc(14px + env(safe-area-inset-bottom))}.controls{bottom:calc(14px + env(safe-area-inset-bottom))}.controls button{padding:8px 11px}#help{display:none}}
+
+#cast{position:absolute;pointer-events:auto;touch-action:none;right:calc(156px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));width:78px;height:78px;border-radius:50%;border:2px solid #b9e6edbb;background:radial-gradient(circle,#438ba6aa,#172a36dd);box-shadow:0 0 20px #78cde455;color:#e3faff;font-size:30px;display:grid;place-items:center}#cast.busy{opacity:.5}#cast small{font-size:9px;letter-spacing:.1em;margin-top:-16px}@media(max-width:500px){#cast{right:calc(15px + env(safe-area-inset-right));bottom:calc(125px + env(safe-area-inset-bottom))}}
