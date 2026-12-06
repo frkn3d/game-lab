@@ -1,5 +1,5 @@
 'use strict';
-const CACHE='strogs-shell-v0.0.08',ASSETS='strogs-libraries-v1',ROOT=new URL(self.registration.scope),HOME=new URL('index.html',ROOT).href,SHELL=['./index.html','./upgrade.js','./upgrade.css','./manifest.webmanifest','./icon.svg'];
+const CACHE='strogs-shell-v0.0.09',ASSETS='strogs-libraries-v1',ROOT=new URL(self.registration.scope),HOME=new URL('index.html',ROOT).href,SHELL=['./index.html','./upgrade.js?v=0.0.09','./upgrade.css?v=0.0.09','./manifest.webmanifest','./icon.svg'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL.map(x=>new Request(new URL(x,ROOT).href,{cache:'reload'}))))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('strogs-')&&k!==CACHE&&k!==ASSETS).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('message',e=>{if(e.data?.type==='SKIP_WAITING')e.waitUntil(self.skipWaiting())});

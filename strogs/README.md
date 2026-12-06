@@ -1,10 +1,15 @@
 # STROGS — Storage Record Systems
 
-**v0.0.08 · LOGSPACE**
+**v0.0.09 · LOGSPACE**
 
 [Launch STROGS](https://frkn3d.github.io/game-lab/strogs/)
 
 Local-first Turkish household inventory. No account, voice recording, family sync, backend or paid AI API. Records and photos stay in IndexedDB. JSON backup strongly recommended. Google MediaPipe EfficientNet-Lite0 runs on-device after model/library download from public CDNs. Predictions are suggestions; exact spare part identification is not guaranteed. Search is a local keyword/synonym/typo heuristic, not a language model. Reminders appear in-app or may be exported to a calendar via ICS.
+
+## v0.0.09 — Storage theme
+- Warehouse-inspired navy, kraft and amber palette, shelf illustration, matching light/dark appearance and new app icon.
+- Removed API-cost copy from navigation. No inventory schema changes.
+- Versioned offline assets.
 
 ## v0.0.08
 - Batch entry, quantity adjustment, stock splitting and transfer, duplicate record, favorites, combined inventory summary.
