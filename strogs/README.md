@@ -1,10 +1,18 @@
 # STROGS — Storage Record Systems
 
-**v0.0.10 · LOGSPACE**
+**v0.0.11 · LOGSPACE**
 
 [Launch STROGS](https://frkn3d.github.io/game-lab/strogs/)
 
 Local-first Turkish household inventory. No account, voice recording, family sync, backend or paid AI API. Records and photos stay in IndexedDB. JSON backup strongly recommended. Google MediaPipe EfficientNet-Lite0 runs on-device after model/library download from public CDNs. Predictions are suggestions; exact spare part identification is not guaranteed. Search is a local keyword/synonym/typo heuristic, not a language model. Reminders appear in-app or may be exported to a calendar via ICS.
+
+## v0.0.11 — Simple mobile edition
+- One-column mobile-first layout, including desktop; search-first home and three bottom navigation actions.
+- Full-screen three-step item wizard: name (manual, catalogue or optional photo recognition), quantity/status, address/location. Optional note/photo step.
+- Address creation inside the wizard is staged until item save; existing data IDs and metadata retained. New address names infer city/type where possible.
+- Warranty tracking and its spreadsheet column removed; old warranty data remains in JSON for non-destructive backup compatibility. Prices, model, serial and other old fields are no longer requested in the simple form.
+- Advanced functions grouped in Other or item details. All 1,767 catalogue choices remain available.
+- Backward-compatible offline assets and versioned shell.
 
 ## v0.0.10 — addresses & item catalog
 - Multiple root addresses with property type, city, district, neighborhood/village and optional details. Nested room, cabinet, drawer, shelf and box types. Existing IDs and records retained; old root locations can be classified by editing them.
