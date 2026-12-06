@@ -1,5 +1,20 @@
 # STROGS — Storage Record Systems
 
-v0.0.01 · LOGSPACE
+**v0.0.08 · LOGSPACE**
 
-Local-first Turkish household inventory web app. Open index.html via HTTPS (GitHub Pages). Data and images remain in IndexedDB on the user's device. JSON backup is recommended. Google MediaPipe EfficientNet-Lite0 inference runs on-device; model and libraries are downloaded from public CDNs, no paid API or API key. QR generation/reading and Excel export also use free client-side libraries. Model accuracy is limited; semantic search is a local synonym heuristic, not a language model. No voice recording, accounts, family sync or background push notifications. Reminders appear in the app. Offline access requires a successful initial load; AI and external libraries must first be downloaded while service worker is active.
+[Launch STROGS](https://frkn3d.github.io/game-lab/strogs/)
+
+Local-first Turkish household inventory. No account, voice recording, family sync, backend or paid AI API. Records and photos stay in IndexedDB. JSON backup strongly recommended. Google MediaPipe EfficientNet-Lite0 runs on-device after model/library download from public CDNs. Predictions are suggestions; exact spare part identification is not guaranteed. Search is a local keyword/synonym/typo heuristic, not a language model. Reminders appear in-app or may be exported to a calendar via ICS.
+
+## v0.0.08
+- Batch entry, quantity adjustment, stock splitting and transfer, duplicate record, favorites, combined inventory summary.
+- Search ranking with Turkish normalization, synonyms, typo tolerance, and barcode/asset-code lookup.
+- Item reminders, calendar export, activity log, existing warranty/loan/stock lists.
+- Dark/light/system appearance, online/offline indicator, update control.
+- Backward-compatible data, automatic previous snapshot, manual backup/recovery, validated JSON restore, safer photo handling.
+- Versioned offline shell. AI, QR and Excel dependencies are cached after successful download while a service worker controls the page. No guaranteed offline access before initial download.
+
+## Testing
+Static JavaScript parsing and 16 logic checks passed: legacy migration, nested locations, batch validation, partial/full transfers, combined quantity, synonym/partial/barcode search, shopping deduplication, quantity bounds, backup fields, blank price, loan-safe copy, enhanced views. Browser end-to-end, actual AI inference and camera tests still required.
+
+Run a static server in the repository root (e.g. `python -m http.server 8000`) and open /strogs/. Camera requires HTTPS or localhost. No build step.
