@@ -43,3 +43,8 @@ dialog.wizard[open]{display:flex;flex-direction:column;position:fixed;inset:0 au
 @media(max-width:420px){.main{padding-left:16px;padding-right:16px}.simple-header{margin-bottom:20px}.simple-item,.simple-menu{gap:10px;padding:11px}.simple-item-info b,.simple-menu-text b{font-size:15px}.simple-thumb{width:43px;height:43px;flex-basis:43px}.simple-count b{font-size:20px}.wizard .modalbody{padding:19px 17px 24px}.wizard .modalfoot{padding-left:17px;padding-right:17px}.wizard-foot .wizard-back{flex-basis:78px}.simple-stepper{gap:9px}.simple-stepper input{font-size:40px}.simple-button.stepper-button{width:53px;height:53px;min-height:53px;flex-basis:53px}.wizard-title{font-size:32px}.wizard-desc{margin-bottom:19px}}
 @media(max-width:350px){.main{padding-left:12px;padding-right:12px}.simple-item .simple-thumb{width:35px;height:35px;flex-basis:35px}.simple-count b{font-size:18px}.simple-item{gap:7px}.simple-item-info b{font-size:14px}.simple-overview{font-size:12px}.wizard-status-grid{grid-template-columns:1fr 1fr}.simple-stepper input{font-size:35px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+dialog.wizard[open]{max-width:none;max-height:100dvh}
+.simple-dialog-message{flex:0 0 100%;width:100%;padding:10px 12px;border:1px solid var(--accent);background:var(--mint);color:var(--ink);border-radius:8px;font-size:13px;font-weight:650;margin-bottom:7px;overflow-wrap:anywhere}
+.modalfoot{flex-wrap:wrap}
+.wizard .modalfoot{display:block}
